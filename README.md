@@ -41,7 +41,7 @@ npm run bench             # 10,000 sample listings in a throwaway database
 
 ## Tests
 
-44 tests cover distances and the radius edge, map-view edges (about 5 m each side), pagination, who may edit or delete, private fields, photo checks, admin removal and rate limiting. GitHub Actions runs them on every push.
+47 tests cover distances and the radius edge, map-view edges (about 5 m each side), pagination, who may edit or delete, private fields, photo checks, admin removal and rate limiting. GitHub Actions runs them on every push.
 
 ## Query speed
 

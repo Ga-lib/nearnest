@@ -1,3 +1,11 @@
+// Atlas shows connection strings with a <db_password> placeholder. With DB_PASSWORD set,
+// the password is filled in here, so the string never has to be edited by hand.
+function withPassword(uri, password) {
+  if (!uri.includes('<db_password>')) return uri;
+  if (!password) throw new Error('DB_PASSWORD is required because MONGODB_URI contains <db_password>');
+  return uri.replace('<db_password>', () => encodeURIComponent(password));
+}
+
 export function loadConfig(env = process.env) {
   const production = env.NODE_ENV === 'production';
   // When unset, the server creates one and keeps it in the database (lib/secret.js).
@@ -7,7 +15,7 @@ export function loadConfig(env = process.env) {
   return {
     production,
     port: Number(env.PORT) || 3000,
-    mongoUri: env.MONGODB_URI || 'mongodb://127.0.0.1:27017/nearnest',
+    mongoUri: withPassword(env.MONGODB_URI || 'mongodb://127.0.0.1:27017/nearnest', env.DB_PASSWORD),
     // Keeps this app in its own database, also on a cluster shared with other projects.
     dbName: env.MONGODB_DB || 'nearnest',
     jwtSecret,
