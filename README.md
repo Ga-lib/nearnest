@@ -2,7 +2,7 @@
 
 Find rooms and flats for rent in Dhaka on a map. React, Leaflet and OpenStreetMap in front; Express and MongoDB geo queries behind.
 
-**Live link:** not deployed yet.
+**Live link:** not working yet. The service at https://nearnest-eczc.onrender.com is waiting for its database settings.
 
 > All seeded listings are fictional and marked "Demo". This is a portfolio project, not a real rental service.
 
