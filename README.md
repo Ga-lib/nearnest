@@ -32,7 +32,7 @@ flowchart LR
 Needs Node 22+ and MongoDB.
 
 ```bash
-cp .env.example .env      # then edit it
+cp .env.example .env      # then edit it (JWT_SECRET may be left out)
 npm ci && npm run build
 node --env-file=.env server/index.js
 npm test                  # needs MongoDB on 127.0.0.1:27017
@@ -41,7 +41,7 @@ npm run bench             # 10,000 sample listings in a throwaway database
 
 ## Tests
 
-43 tests cover distances and the radius edge, map-view edges (about 5 m each side), pagination, who may edit or delete, private fields, photo checks, admin removal and rate limiting. GitHub Actions runs them on every push.
+44 tests cover distances and the radius edge, map-view edges (about 5 m each side), pagination, who may edit or delete, private fields, photo checks, admin removal and rate limiting. GitHub Actions runs them on every push.
 
 ## Query speed
 

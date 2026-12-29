@@ -11,6 +11,7 @@ export async function setup(name, rateLimits = roomy) {
     MONGODB_URI: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017',
     MONGODB_DB: `nearnest_test_${name}`,
     ADMIN_EMAIL: 'boss@example.com',
+    JWT_SECRET: 'test-only-secret-that-is-long-enough-123456',
   });
   await mongoose.connect(config.mongoUri, { dbName: config.dbName });
   await mongoose.connection.db.dropDatabase();

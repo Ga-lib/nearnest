@@ -1,9 +1,8 @@
-import crypto from 'node:crypto';
-
 export function loadConfig(env = process.env) {
   const production = env.NODE_ENV === 'production';
-  const jwtSecret = env.JWT_SECRET || (production ? '' : crypto.randomBytes(32).toString('hex'));
-  if (jwtSecret.length < 32) throw new Error('JWT_SECRET must be at least 32 characters');
+  // When unset, the server creates one and keeps it in the database (lib/secret.js).
+  const jwtSecret = env.JWT_SECRET || '';
+  if (jwtSecret && jwtSecret.length < 32) throw new Error('JWT_SECRET must be at least 32 characters');
   if (production && !env.MONGODB_URI) throw new Error('MONGODB_URI is required');
   return {
     production,
