@@ -73,7 +73,7 @@ npm run bench             # 10,000 sample listings in a throwaway database
 
 - No email or phone verification, so accounts and listings can be fake.
 - No password reset.
-- On the live site, search and public pages were checked by hand. Accounts, uploads, saving, enquiries and admin removal were checked locally, not on the live site.
+- Checked by hand on the live site: search, log-in, saving, adding and editing a listing, reporting and admin removal. Checked only locally: "Near me", sign-up, photo uploads and enquiries.
 - A private address typed into the title or description is not detected. Phone numbers usually are, but words or tricks can get past the check.
 - The public pin is offset, not anonymous: it still shows the neighbourhood.
 - Photos are stored in MongoDB, which suits a demo, not a large site (the free cluster is 512 MB).

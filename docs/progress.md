@@ -8,5 +8,5 @@
 - Set MONGODB_URI and ADMIN_EMAIL in Render, and allowed Render's Singapore address ranges in Atlas.
 - Database user added and the service deployed. Live: https://nearnest-eczc.onrender.com
 - Checked on the live site at 500 px wide: map tiles, 70 demo homes, drop-a-pin with the 3 km circle, "Search this area", listing page, combined filters through the API, page-size limit, and no address or phone in the public listing response.
-- Not checked on the live site: "Near me", sign-up, log-in, uploads, saving, enquiries, reports, admin removal, rate limiting by visitor address.
-- Next: log in as admin on the live site and try those once.
+- Checked on the live site as admin: log-in, saving a home, adding and editing a listing, address and phone missing from its public response, reporting, admin removal (public request then gave "not found") and deletion. The test listing was deleted.
+- Not checked on the live site: "Near me", sign-up, photo upload, enquiries, rate limiting by visitor address.
