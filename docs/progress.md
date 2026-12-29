@@ -6,4 +6,7 @@
 - Pushed to GitHub. First CI run passed with 44 tests, speed test included. Three config tests were added later (47 in total) and CI passed again on e013658.
 - Created the free Render web service (Singapore): https://nearnest-eczc.onrender.com
 - Set MONGODB_URI and ADMIN_EMAIL in Render, and allowed Render's Singapore address ranges in Atlas.
-- Next: create the `nearnest-app` database user, add DB_PASSWORD and ADMIN_PASSWORD in Render, check the live site, add screenshots and live link.
+- Database user added and the service deployed. Live: https://nearnest-eczc.onrender.com
+- Checked on the live site at 500 px wide: map tiles, 70 demo homes, drop-a-pin with the 3 km circle, "Search this area", listing page, combined filters through the API, page-size limit, and no address or phone in the public listing response.
+- Not checked on the live site: "Near me", sign-up, log-in, uploads, saving, enquiries, reports, admin removal, rate limiting by visitor address.
+- Next: log in as admin on the live site and try those once.

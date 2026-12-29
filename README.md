@@ -2,9 +2,19 @@
 
 Find rooms and flats for rent in Dhaka on a map. React, Leaflet and OpenStreetMap in front; Express and MongoDB geo queries behind.
 
-**Live link:** not working yet. The service at https://nearnest-eczc.onrender.com is waiting for its database settings.
+**Live link:** https://nearnest-eczc.onrender.com (free hosting: the first visit after a quiet spell can be slow)
+
+[![CI](https://github.com/Ga-lib/nearnest/actions/workflows/ci.yml/badge.svg)](https://github.com/Ga-lib/nearnest/actions/workflows/ci.yml)
 
 > All seeded listings are fictional and marked "Demo". This is a portfolio project, not a real rental service.
+
+## Screenshots
+
+Taken from the live site, 500 px wide.
+
+| Map and list | Drop a pin, 3 km | Listing |
+|---|---|---|
+| ![Map and list of homes](docs/screenshots/home.jpg) | ![Homes within 3 km of a dropped pin](docs/screenshots/pin-search.jpg) | ![Listing page with an approximate circle](docs/screenshots/listing.jpg) |
 
 ## Features
 
@@ -57,12 +67,13 @@ npm run bench             # 10,000 sample listings in a throwaway database
 | Map view (about 2 x 2 km) | no | 142 | 10000 | 12.66 | 13.74 |
 | "Near me" request, 3 km, nearest 20 with total | yes | 20 shown | - | 6.13 | 6.69 |
 
-"Near me" uses `$geoNear`, which does not run at all without a geo index, so it has no "without" row. These times exclude the network; the free hosted site will be slower.
+"Near me" uses `$geoNear`, which does not run at all without a geo index, so it has no "without" row. These times exclude the network; the free hosted site will be slower. The speed test also runs in CI: the first run, on a 4-CPU x64 machine, measured a median of 1.50 ms with the index and 10.63 ms without it for the 1 km search.
 
 ## Honest limits
 
 - No email or phone verification, so accounts and listings can be fake.
 - No password reset.
+- On the live site, search and public pages were checked by hand. Accounts, uploads, saving, enquiries and admin removal were checked locally, not on the live site.
 - A private address typed into the title or description is not detected. Phone numbers usually are, but words or tricks can get past the check.
 - The public pin is offset, not anonymous: it still shows the neighbourhood.
 - Photos are stored in MongoDB, which suits a demo, not a large site (the free cluster is 512 MB).
