@@ -81,3 +81,7 @@ npm run bench             # 10,000 sample listings in a throwaway database
 - Log-in tokens are kept in the browser's local storage and last 7 days; logging out does not revoke them.
 - Map tiles come from OpenStreetMap's free public server, which is for light use only.
 - The free Render service sleeps when idle, so the first visit is slow.
+
+## Licence
+
+[MIT](LICENSE)
