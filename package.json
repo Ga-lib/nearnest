@@ -17,6 +17,7 @@
     "bench": "node scripts/benchmark.js"
   },
   "dependencies": {
+    "@fontsource-variable/overpass": "^6.0.2",
     "@vitejs/plugin-react": "^6.4.0",
     "bcryptjs": "^3.0.3",
     "compression": "^1.8.2",

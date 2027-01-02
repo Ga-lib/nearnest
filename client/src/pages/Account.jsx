@@ -1,124 +1,205 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { api, taka } from '../api.js';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { api, titleOf } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import ListingCard from '../components/ListingCard.jsx';
+import ListingRow from '../components/ListingRow.jsx';
+import { Confirm, Empty, Field, LoadError, Notice, PageMessage, SkeletonRows } from '../components/ui.jsx';
+import { useFieldErrors, useLoad, usePage } from '../hooks.js';
+
+const LOGIN = { title: 'Log in', about: 'Log in to NearNest to save homes, contact owners and manage your listings.', button: 'Log in', busy: 'Logging in…', other: 'New here? Sign up' };
+const REGISTER = { title: 'Sign up', about: 'Create a NearNest account to save homes, contact owners and add your own place.', button: 'Create account', busy: 'Creating account…', other: 'I already have an account' };
 
 export function Login() {
   const { user, enter } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [mode, setMode] = useState('login');
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
-  useEffect(() => { if (user) navigate('/', { replace: true }); }, [user, navigate]);
+  const [busy, setBusy] = useState(false);
+  const { errors, check, clear, fromServer } = useFieldErrors();
+  const login = mode === 'login';
+  const text = login ? LOGIN : REGISTER;
+  const from = state?.from ?? '/';
+  usePage(text.title, text.about);
+  useEffect(() => { if (user) navigate(from, { replace: true }); }, [user, from, navigate]);
 
   async function submit(e) {
     e.preventDefault();
+    const target = e.currentTarget;
+    setError('');
+    if (!check(target)) return;
     const { name, ...rest } = form;
+    setBusy(true);
     try {
-      await enter(mode, mode === 'login' ? rest : { name, ...rest });
+      await enter(mode, login ? rest : { name, ...rest });
     } catch (err) {
-      setError(err.message);
+      setError(fromServer(err, target));
+    } finally {
+      setBusy(false);
     }
   }
-  const input = (key, text, props) => (
-    <label>{text}<input required value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} {...props} /></label>
+  const input = (name, label, props) => (
+    <Field label={label} name={name} required value={form[name]} error={errors[name]}
+      onChange={(e) => setForm({ ...form, [name]: e.target.value })} {...props} />
   );
   return (
-    <main className="page">
-      <form className="panel" onSubmit={submit}>
-        <h1>{mode === 'login' ? 'Log in' : 'Sign up'}</h1>
-        {mode === 'register' && input('name', 'Name', { autoComplete: 'name', minLength: 2 })}
+    <div className="page narrow">
+      <h1>{text.title}</h1>
+      <PageMessage />
+      <form className="panel" onSubmit={submit} noValidate>
+        {!login && input('name', 'Name', { autoComplete: 'name', minLength: 2, maxLength: 60 })}
         {input('email', 'Email', { type: 'email', autoComplete: 'email' })}
-        {input('password', 'Password', { type: 'password', minLength: mode === 'login' ? 1 : 8, autoComplete: mode === 'login' ? 'current-password' : 'new-password' })}
-        <button className="primary">{mode === 'login' ? 'Log in' : 'Create account'}</button>
-        <button type="button" className="link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>
-          {mode === 'login' ? 'New here? Sign up' : 'I already have an account'}
-        </button>
-        {error && <p className="error" role="alert">{error}</p>}
-        <p className="meta">This is a portfolio demo. Do not use a password you use elsewhere.</p>
+        {input('password', 'Password', login
+          ? { type: 'password', autoComplete: 'current-password' }
+          : { type: 'password', autoComplete: 'new-password', minLength: 8, hint: 'At least 8 characters.' })}
+        <p className="hint">This is a portfolio demo. Do not use a password you use elsewhere.</p>
+        <Notice tone="error">{error}</Notice>
+        <button className="primary" disabled={busy}>{busy ? text.busy : text.button}</button>
+        <button type="button" className="quiet" disabled={busy} onClick={() => { setMode(login ? 'register' : 'login'); setError(''); clear(); }}>{text.other}</button>
       </form>
-    </main>
+    </div>
   );
 }
 
-function useList(path) {
-  const [items, setItems] = useState(null);
-  const [error, setError] = useState('');
-  const load = useCallback(() => api(path).then((d) => setItems(d.items)).catch((e) => setError(e.message)), [path]);
-  useEffect(() => { load(); }, [load]);
-  return { items, error, load };
+// The loading and error states of a list. children gets the items.
+function Items({ list, children }) {
+  if (list.error) return <LoadError error={list.error} retry={list.reload} />;
+  return list.data ? children(list.data.items) : <SkeletonRows />;
 }
 
 export function Saved() {
   const { user } = useAuth();
-  const { items, error } = useList('/me/favourites');
-  const shown = items?.filter((l) => user.favourites.includes(l.id));
+  const list = useLoad('/me/favourites');
+  const heading = useRef(null);
+  const count = user.favourites.length;
+  const before = useRef(count);
+  usePage('Saved homes', 'The rooms and flats in Dhaka that you saved on NearNest.');
+  // Un-saving takes the row away together with its focused heart.
+  useEffect(() => { if (count !== before.current) heading.current.focus({ preventScroll: true }); }, [count]);
   return (
-    <main className="page">
-      <h1>Saved homes</h1>
-      {error && <p className="error">{error}</p>}
-      {shown?.length === 0 && <p className="empty">Nothing saved yet. Tap ♡ on a home.</p>}
-      {shown?.map((l) => <ListingCard key={l.id} listing={l} />)}
-    </main>
+    <div className="page">
+      <h1 ref={heading} tabIndex={-1}>Saved homes</h1>
+      <Items list={list}>
+        {(items) => {
+          const shown = items.filter((l) => user.favourites.includes(l.id));
+          return shown.length
+            ? <ul className="rows boxed">{shown.map((l) => <ListingRow key={l.id} listing={l} />)}</ul>
+            : <Empty title="Nothing saved yet. Tap the heart on a home to keep it here."><Link className="button primary" to="/">Search homes</Link></Empty>;
+        }}
+      </Items>
+    </div>
   );
 }
 
+// An email or phone number becomes a link. Anything else stays text.
+function Contact({ value }) {
+  const text = value.trim();
+  if (/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(text)) return <a href={`mailto:${text}`}>{text}</a>;
+  const number = text.replace(/[০-৯]/g, (d) => d.charCodeAt(0) - 0x09e6);
+  const digits = number.replace(/\D/g, '');
+  if (/^\+?[\d\s().-]+$/.test(number) && digits.length >= 7 && digits.length <= 15) {
+    return <a href={`tel:${number.startsWith('+') ? '+' : ''}${digits}`}>{text}</a>;
+  }
+  return text;
+}
+
 export function Mine() {
-  const listings = useList('/me/listings');
-  const enquiries = useList('/me/enquiries');
+  const listings = useLoad('/me/listings');
+  const enquiries = useLoad('/me/enquiries');
+  const add = <Link className="button primary" to="/add">Add your place</Link>;
+  usePage('My listings', 'Your own listings on NearNest and the messages people sent about them.');
   return (
-    <main className="page">
-      <h1>My listings</h1>
-      <Link className="button primary" to="/add">Add your place</Link>
-      {listings.error && <p className="error">{listings.error}</p>}
-      {listings.items?.length === 0 && <p className="empty">You have no listings yet.</p>}
-      {listings.items?.map((l) => (
-        <div className="panel" key={l.id}>
-          <Link to={`/listing/${l.id}`}>{l.title}</Link>
-          <span>{taka(l.price)} · {l.area}{l.status === 'removed' && ' · removed by an admin'}</span>
-          {l.status === 'active' && <Link to={`/edit/${l.id}`}>Edit and photos</Link>}
-        </div>
-      ))}
+    <div className="page">
+      <div className="heading"><h1>My listings</h1>{listings.data?.items.length > 0 && add}</div>
+      <PageMessage />
+      <Items list={listings}>
+        {(items) => (items.length ? (
+          <ul className="rows boxed">
+            {items.map((l) => (
+              <ListingRow key={l.id} listing={l} tag={l.status === 'removed' && 'Removed by an admin'}
+                action={l.status === 'active'
+                  ? <Link className="button" to={`/edit/${l.id}`} aria-label={`Edit ${titleOf(l)} and its photos`}>Edit</Link>
+                  : <span />} />
+            ))}
+          </ul>
+        ) : <Empty title="You have no listings yet.">{add}</Empty>)}
+      </Items>
       <h2>Enquiries</h2>
-      {enquiries.error && <p className="error">{enquiries.error}</p>}
-      {enquiries.items?.length === 0 && <p className="empty">No enquiries yet.</p>}
-      {enquiries.items?.map((e) => (
-        <div className="panel" key={e.id}>
-          <strong>{e.from} about {e.listing}</strong>
-          <span>{e.message}</span>
-          <span>Contact: {e.contact}</span>
-        </div>
-      ))}
-    </main>
+      <Items list={enquiries}>
+        {(items) => (items.length ? (
+          <ul className="rows boxed">
+            {items.map((e) => (
+              <li className="entry" key={e.id}>
+                <h3>{e.from} about {e.listing}</h3>
+                <p>{e.message}</p>
+                <p className="contact">Contact: <Contact value={e.contact} /></p>
+              </li>
+            ))}
+          </ul>
+        ) : <Empty title="No enquiries yet. Messages about your listings will show here." />)}
+      </Items>
+    </div>
+  );
+}
+
+function Report({ report: r, onStart, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function dismiss() {
+    setBusy(true);
+    setError('');
+    onStart();
+    try {
+      await api(`/admin/reports/${r.id}/dismiss`, { method: 'POST' });
+      onDone('Report dismissed.');
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+  async function remove() {
+    onStart();
+    await api(`/admin/listings/${r.listing.id}/remove`, { method: 'POST' });
+    onDone('Listing removed.');
+  }
+  return (
+    <li className="entry">
+      <h3><Link to={`/listing/${r.listing.id}`}>{titleOf(r.listing)}</Link></h3>
+      <p>{r.reason}</p>
+      <div className="actions">
+        <Confirm label="Remove listing" question="Remove this listing?" yes="Yes, remove" onConfirm={remove} disabled={busy} />
+        <button type="button" disabled={busy} onClick={dismiss}>{busy ? 'Dismissing…' : 'Dismiss'}</button>
+      </div>
+      <Notice tone="error">{error}</Notice>
+    </li>
   );
 }
 
 export function Admin() {
-  const reports = useList('/admin/reports');
-  async function act(path) {
-    try {
-      await api(path, { method: 'POST' });
-      reports.load();
-    } catch (e) {
-      alert(e.message);
-    }
+  const reports = useLoad('/admin/reports');
+  const [message, setMessage] = useState('');
+  const heading = useRef(null);
+  usePage('Open reports', 'Reports about NearNest listings that an admin still has to check.');
+
+  // The report goes away together with its focused button.
+  function done(text) {
+    setMessage(text);
+    reports.reload();
+    heading.current.focus({ preventScroll: true });
   }
   return (
-    <main className="page">
-      <h1>Open reports</h1>
-      {reports.error && <p className="error">{reports.error}</p>}
-      {reports.items?.length === 0 && <p className="empty">No open reports.</p>}
-      {reports.items?.map((r) => (
-        <div className="panel" key={r.id}>
-          <Link to={`/listing/${r.listing.id}`}>{r.listing.title}</Link>
-          <span>{r.reason}</span>
-          <div className="row">
-            <button onClick={() => confirm('Remove this listing?') && act(`/admin/listings/${r.listing.id}/remove`)}>Remove listing</button>
-            <button onClick={() => act(`/admin/reports/${r.id}/dismiss`)}>Dismiss</button>
-          </div>
-        </div>
-      ))}
-    </main>
+    <div className="page">
+      <h1 ref={heading} tabIndex={-1}>Open reports</h1>
+      <Notice>{message}</Notice>
+      <Items list={reports}>
+        {(items) => (items.length ? (
+          <ul className="rows boxed">
+            {items.map((r) => <Report key={r.id} report={r} onStart={() => setMessage('')} onDone={done} />)}
+          </ul>
+        ) : <Empty title="No open reports."><Link className="button" to="/">Search homes</Link></Empty>)}
+      </Items>
+    </div>
   );
 }

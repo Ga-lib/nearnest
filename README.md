@@ -10,7 +10,7 @@ Find rooms and flats for rent in Dhaka on a map. React, Leaflet and OpenStreetMa
 
 ## Screenshots
 
-Taken from the live site, 500 px wide.
+Taken from a local copy with the demo listings, 500 px wide.
 
 | Map and list | Drop a pin, 3 km | Listing |
 |---|---|---|
@@ -18,7 +18,7 @@ Taken from the live site, 500 px wide.
 
 ## Features
 
-- Map and list show the same results; tap a price pin to highlight its card
+- Map and list show the same results; tap a price pin or station dot to highlight its row
 - "Near me", drop-a-pin, a distance slider and "Search this area"
 - Filters for price, rooms, type, neighbourhood and size; sort by distance, price or date
 - Accounts, own listings with a map pin, compressed photos, saved homes, enquiries

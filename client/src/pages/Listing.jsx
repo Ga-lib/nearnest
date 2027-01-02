@@ -1,99 +1,151 @@
 import L from 'leaflet';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, label, taka } from '../api.js';
+import { api, label, roomCount, taka, titleOf } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { Heart } from '../components/ListingCard.jsx';
+import { BackIcon, DownIcon } from '../components/icons.jsx';
+import { Heart, Photo } from '../components/ListingRow.jsx';
+import { Confirm, Field, LoadError, MessagePage, Notice, PageMessage, SkeletonRows } from '../components/ui.jsx';
+import { useFieldErrors, useLoad, usePage } from '../hooks.js';
 import { createMap } from '../map.js';
 
-function Send({ title, path, fields, done }) {
-  const [values, setValues] = useState({});
-  const [status, setStatus] = useState('');
+function Send({ path, fields, button, done }) {
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState('');
+  const { errors, check, fromServer } = useFieldErrors();
+
   async function submit(e) {
     e.preventDefault();
+    const form = e.currentTarget;
+    setSent(false);
+    setError('');
+    if (!check(form)) return;
+    setBusy(true);
     try {
-      await api(path, { method: 'POST', body: values });
-      setStatus(done);
-      e.target.reset();
+      await api(path, { method: 'POST', body: Object.fromEntries(new FormData(form)) });
+      form.reset();
+      setSent(true);
     } catch (err) {
-      setStatus(err.message);
+      setError(fromServer(err, form));
+    } finally {
+      setBusy(false);
     }
   }
   return (
-    <form onSubmit={submit} className="panel">
-      <h2>{title}</h2>
-      {fields.map(([name, text, long]) => {
-        const Tag = long ? 'textarea' : 'input';
-        return (
-          <label key={name}>{text}
-            <Tag required minLength={5} maxLength={long ? 500 : 120} onChange={(e) => setValues((v) => ({ ...v, [name]: e.target.value }))} />
-          </label>
-        );
-      })}
-      <button className="primary">Send</button>
-      {status && <p role="status">{status}</p>}
+    <form onSubmit={submit} noValidate>
+      {fields.map((field) => <Field key={field.name} required minLength={5} error={errors[field.name]} {...field} />)}
+      <Notice tone="error">{error}</Notice>
+      <Notice>{sent && done}</Notice>
+      <button className="primary" disabled={busy}>{busy ? 'Sending…' : button}</button>
     </form>
   );
 }
 
+function SmallMap({ location }) {
+  const element = useRef(null);
+  const { lat, lng } = location;
+  useEffect(() => {
+    const map = createMap(element.current, [lat, lng], 15);
+    L.circle([lat, lng], { radius: 200, className: 'range', interactive: false }).addTo(map);
+    return () => map.remove();
+  }, [lat, lng]);
+  return <div ref={element} className="map small" role="region" aria-label="Map of the approximate spot" />;
+}
+
+const back = <Link className="back" to="/"><BackIcon />Back to results</Link>;
+
 export default function Listing() {
   const { id } = useParams();
-  const { user } = useAuth();
+  const { user, ready, error: authError, check } = useAuth();
   const navigate = useNavigate();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
-  const element = useRef(null);
+  const { data, error, reload } = useLoad(`/listings/${id}`, user?.id);
+  const l = data?.listing;
+  usePage(
+    l ? titleOf(l) : 'Listing',
+    l ? `${label(l.type)} for rent in ${l.area}, Dhaka: ${roomCount(l.rooms)}, ${taka(l.price)} a month.${l.isDemo ? ' Fictional demo listing.' : ''}`
+      : 'A room or flat for rent in Dhaka, with its price, size and approximate spot on the map.',
+  );
 
-  useEffect(() => { api(`/listings/${id}`).then(setData).catch((e) => setError(e.message)); }, [id, user]);
-
-  useEffect(() => {
-    if (!data) return undefined;
-    const at = [data.listing.location.lat, data.listing.location.lng];
-    const map = createMap(element.current, at, 15);
-    L.circle(at, { radius: 200, color: '#1f5c4d' }).addTo(map);
-    return () => map.remove();
-  }, [data]);
-
-  if (error) return <main className="page"><p className="error">{error}</p><Link to="/">Back to search</Link></main>;
-  if (!data) return <main className="page">Loading…</main>;
-  const l = data.listing;
-
-  async function remove() {
-    if (!confirm('Delete this listing for good?')) return;
-    try {
-      await api(`/listings/${id}`, { method: 'DELETE' });
-      navigate('/mine');
-    } catch (e) {
-      alert(e.message);
-    }
+  if (error?.status === 404 || error?.status === 400) {
+    return <MessagePage title="Listing not found" text="It may have been deleted or removed."><Link className="button primary" to="/">Search homes</Link></MessagePage>;
+  }
+  if (!l) {
+    return <div className="page">{back}<h1 className="visually-hidden">Listing</h1>{error ? <LoadError error={error} retry={reload} /> : <SkeletonRows />}</div>;
   }
 
+  async function remove() {
+    await api(`/listings/${id}`, { method: 'DELETE' });
+    navigate('/mine', { state: { message: 'Listing deleted.' } });
+  }
+  const photos = l.isDemo || !l.photos.length ? [undefined] : l.photos;
+
   return (
-    <main className="page">
-      {l.photos.length > 0 && <div className="gallery">{l.photos.map((p) => <img key={p} src={p} alt={l.title} />)}</div>}
-      <div className="row spread"><h1>{l.title}</h1><Heart id={l.id} /></div>
-      {l.isDemo && <p className="notice">Fictional demo listing. This home does not exist.</p>}
-      <p className="price">{taka(l.price)} <small>/ month</small></p>
-      <p>{label(l.type)} · {l.rooms} {l.rooms === 1 ? 'room' : 'rooms'}{l.sizeSqft ? ` · ${l.sizeSqft} sq ft` : ''} · {l.area}</p>
-      <p>{l.description}</p>
-      <div ref={element} className="map small" />
-      <p className="meta">The circle shows the approximate spot. The exact address is not public.</p>
-      {data.canEdit && (
-        <div className="row">
-          <Link className="button" to={`/edit/${l.id}`}>Edit</Link>
-          <button onClick={remove}>Delete</button>
+    <div className="page wide">
+      {back}
+      <PageMessage />
+      <div className="columns">
+        <div className="column">
+          <div className={`gallery${photos.length > 1 ? ' many' : ''}`} role="group" aria-label="Photos" tabIndex={photos.length > 1 ? 0 : undefined}>
+            {photos.map((src, i) => <Photo key={src ?? 'none'} listing={l} src={src} alt={`${titleOf(l)}, photo ${i + 1} of ${photos.length}`} iconSize={56} />)}
+          </div>
+          <div className="heading">
+            <div>
+              <p className="price large">{taka(l.price)} <small>/ month</small></p>
+              <h1>{titleOf(l)}</h1>
+            </div>
+            <Heart listing={l} />
+          </div>
+          {l.isDemo && <p className="notice info"><span className="tag">Demo</span> Fictional demo listing. This home does not exist.</p>}
+          <dl className="facts">
+            <div><dt>Type</dt><dd>{label(l.type)}</dd></div>
+            <div><dt>Rooms</dt><dd>{roomCount(l.rooms)}</dd></div>
+            {l.sizeSqft && <div><dt>Size</dt><dd>{l.sizeSqft} sq ft</dd></div>}
+            <div><dt>Area</dt><dd>{l.area}</dd></div>
+          </dl>
+          {l.description && <p className="description">{l.description}</p>}
         </div>
-      )}
-      {!user && <p><Link to="/login">Log in</Link> to contact the owner or report this listing.</p>}
-      {user && !data.canEdit && !l.isDemo && (
-        <Send title="Ask the owner" path={`/listings/${id}/enquiries`} done="Sent. The owner will see your contact."
-          fields={[['message', 'Your message', true], ['contact', 'Your phone or email (only the owner sees it)', false]]} />
-      )}
-      {user && (
-        <details><summary>Report this listing</summary>
-          <Send title="Report" path={`/listings/${id}/report`} done="Thank you. An admin will check it." fields={[['reason', 'What is wrong?', true]]} />
-        </details>
-      )}
-    </main>
+
+        <div className="column">
+          <section>
+            <h2>Where it is</h2>
+            <SmallMap location={l.location} />
+            <p className="hint">The circle shows the approximate spot. The exact address is not public.</p>
+          </section>
+          {data.canEdit && (
+            <section className="panel">
+              <h2>Manage this listing</h2>
+              <div className="actions">
+                <Link className="button" to={`/edit/${l.id}`}>Edit</Link>
+                <Confirm label="Delete" question="Delete this listing for good?" yes="Yes, delete" onConfirm={remove} />
+              </div>
+            </section>
+          )}
+          {!user && authError && (
+            <p className="panel"><span>We could not check your log-in. <button type="button" className="link" onClick={check}>Try again</button></span></p>
+          )}
+          {!user && ready && !authError && (
+            <p className="panel"><span><Link to="/login" state={{ from: `/listing/${id}` }}>Log in</Link> to contact the owner or report this listing.</span></p>
+          )}
+          {user && !data.canEdit && !l.isDemo && (
+            <section className="panel">
+              <h2>Ask the owner</h2>
+              <Send path={`/listings/${id}/enquiries`} button="Send message" done="Sent. The owner will see your contact."
+                fields={[
+                  { name: 'message', label: 'Your message', as: 'textarea', maxLength: 500 },
+                  { name: 'contact', label: 'Your phone or email', hint: 'Only the owner sees it.', maxLength: 120 },
+                ]} />
+            </section>
+          )}
+          {user && (
+            <details className="panel">
+              <summary>Report this listing<DownIcon /></summary>
+              <Send path={`/listings/${id}/report`} button="Send report" done="Thank you. An admin will check it."
+                fields={[{ name: 'reason', label: 'What is wrong?', as: 'textarea', maxLength: 500 }]} />
+            </details>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
